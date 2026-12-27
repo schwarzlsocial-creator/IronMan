@@ -113,19 +113,24 @@ const Plan = (() => {
   const med = a => { a = [...a].sort((x, y) => x - y); const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
   const zoneOf = rpe => Math.min(5, Math.ceil(rpe / 2));
   const HRMID = { 1: .8, 2: .87, 3: .92, 4: .97, 5: 1.02 };
+  const even = s => !s.blocks.some(b => b.k === 'int' || b.sp);
+  // Geschätztes Schwellentempo (s/km) aus einem Lauf
+  function runT(s) {
+    const g = s.log, z = g?.rpe ? zoneOf(g.rpe) : 0; if (s.sport !== 'run' || !z) return 0;
+    // Intervalle: die Rundenzeiten sagen mehr als der Schnitt der ganzen Einheit
+    const ts = (g.rounds || []).filter(x => x.ok && s.blocks[x.b]?.m).map(x => { const m = String(x.v).match(/^(\d+)[:.,](\d\d)$/); return m ? (+m[1] * 60 + +m[2]) / s.blocks[x.b].m * 1000 : 0; }).filter(Boolean);
+    const pace = ts.length ? med(ts) : even(s) && g.rd && g.rm && g.dist ? g.min * 60 / (g.dist / 1000) : 0, T = pace / ((RUN[z][0] + RUN[z][1]) / 2);
+    return T >= 150 && T <= 600 ? T : 0;
+  }
+  const bikeV = s => { const g = s.log, v = s.sport === 'bike' && even(s) && g?.rd && g.rm && g.dist ? g.dist / 1000 / (g.min / 60) : 0; return v > 8 && v < 50 ? v : 0; };
   // Lernt aus den letzten 6 brauchbaren Einträgen (ab 3). L: [{s, d}] in beliebiger Reihenfolge
   function learn(L) {
     const run = [], rhr = [], bhr = [], kmh = [], S = L.filter(x => x.s.log).sort((a, b) => a.d < b.d ? 1 : -1);
     for (const { s } of S) {
-      const g = s.log, z = g.rpe ? zoneOf(g.rpe) : 0, even = !s.blocks.some(b => b.k === 'int' || b.sp);
-      if (s.sport === 'run' && z) {
-        // Intervalle: die Rundenzeiten sagen mehr als der Schnitt der ganzen Einheit
-        const ts = (g.rounds || []).filter(x => x.ok && s.blocks[x.b]?.m).map(x => { const m = String(x.v).match(/^(\d+)[:.,](\d\d)$/); return m ? (+m[1] * 60 + +m[2]) / s.blocks[x.b].m * 1000 : 0; }).filter(Boolean);
-        const pace = ts.length ? med(ts) : even && g.rd && g.rm && g.dist ? g.min * 60 / (g.dist / 1000) : 0, T = pace / ((RUN[z][0] + RUN[z][1]) / 2);
-        if (T >= 150 && T <= 600) run.push(T);
-      }
-      if (g.hr && z && even && ['run', 'bike'].includes(s.sport)) { const h = g.hr / HRMID[z]; if (h >= 100 && h <= 215) (s.sport === 'run' ? rhr : bhr).push(h); }
-      if (s.sport === 'bike' && even && g.rd && g.rm && g.dist) { const v = g.dist / 1000 / (g.min / 60); if (v > 8 && v < 50) kmh.push(v); }
+      const g = s.log, z = g.rpe ? zoneOf(g.rpe) : 0, T = runT(s);
+      if (T) run.push(T);
+      if (g.hr && z && even(s) && ['run', 'bike'].includes(s.sport)) { const h = g.hr / HRMID[z]; if (h >= 100 && h <= 215) (s.sport === 'run' ? rhr : bhr).push(h); }
+      if (bikeV(s)) kmh.push(bikeV(s));
     }
     const v = a => a.length >= 3 ? Math.round(med(a.slice(0, 6)) * 10) / 10 : 0, o = { run: {}, bike: {} };
     if (v(run)) o.run.pace = Math.round(v(run)); if (v(rhr)) o.run.hr = Math.round(v(rhr)); if (v(bhr)) o.bike.hr = Math.round(v(bhr)); if (v(kmh)) o.bike.kmh = v(kmh);
@@ -147,10 +152,16 @@ const Plan = (() => {
     return s;
   }
 
-  // ---------- Fokus je Jahreszeit ----------
-  const GOALS = { w: { swim: 2, bike: 2, run: 3, str: 2, mob: 2, focus: '' }, s: { swim: 2, bike: 3, run: 3, str: 1, mob: 2, focus: '' } };
-  const season = mon => { const m = date(add(mon, 3)).getMonth(); return m >= 9 || m <= 2 ? 'w' : 's'; };
-  const goals = (cfg, mon) => ({ ...GOALS[season(mon)], ...(cfg.goals?.[season(mon)] || {}) });
+  // ---------- Fokus je Monat ----------
+  // goals: {'2027-01': {swim, bike, run, str, mob, focus}}. Ein Monat ohne Eintrag übernimmt den letzten davor.
+  const GOALS = { swim: 2, bike: 2, run: 3, str: 2, mob: 2, focus: '' };
+  const month = d => d.slice(0, 7);
+  const goalsFor = (G, key) => {
+    const k = Object.keys(G || {}).filter(x => /^\d{4}-\d{2}$/.test(x) && x <= key).sort().pop();
+    const old = G?.[+key.slice(5) >= 10 || +key.slice(5) <= 3 ? 'w' : 's']; // frühere Winter-/Sommer-Einstellung
+    return { ...GOALS, ...(k ? G[k] : old) };
+  };
+  const goals = (cfg, mon) => goalsFor(cfg.goals, month(add(mon, 3)));
   const FILL = { swim: ['swim-tech', 45], bike: ['bike-base', 60], run: ['run-easy', 35], str: ['str-core', 40], mob: ['mob', 20] };
 
   // ---------- Wochenvorlage ----------
@@ -399,6 +410,6 @@ const Plan = (() => {
   }
   const dayKind = L => { const x = L.filter(s => s.sport !== 'mob'), m = x.reduce((a, s) => a + s.min, 0); return !x.length ? 'ruhe' : m >= 90 || x.some(s => s.load === 'h') ? 'hart' : 'normal'; };
 
-  return { othLoad, learn, eff, byTime, GOALS, season, goals, options, reason, fuel, dayKind, DAYS, LONGDAYS, SPORTS, TYPES, FEEL, RPE, RUN, SWIM, HR, iso, date, add, diff, wd, monday, mmss, target, secOf, distOf, spm, make, info, template, conflict, build, moves, logged, trained, hardEnd, legs };
+  return { othLoad, learn, eff, byTime, GOALS, month, goalsFor, goals, med, runT, bikeV, zoneOf, KMH, options, reason, fuel, dayKind, DAYS, LONGDAYS, SPORTS, TYPES, FEEL, RPE, RUN, SWIM, HR, iso, date, add, diff, wd, monday, mmss, target, secOf, distOf, spm, make, info, template, conflict, build, moves, logged, trained, hardEnd, legs };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;
