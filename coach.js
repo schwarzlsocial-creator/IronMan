@@ -10,7 +10,7 @@ const Coach = (() => {
     const add = (id, title, text, set) => { const have = !!set && Object.keys(set).every(k => set[k] === g[k]); out.push({ id, title, text, set: have ? undefined : set, have }); };
     // Volle Wochen seit dem Start, höchstens vier
     const W = []; for (let k = 1; k <= 4; k++) { const m = P.add(now, -7 * k); if (m >= cfg.start) W.push(m); }
-    const R = W.length ? L.filter(x => x.d >= W[W.length - 1] && x.d < now) : [];
+    const R = W.length ? L.filter(x => x.d >= W[W.length - 1] && x.d < now && !['mob', 'core'].includes(x.s.sport)) : [];
 
     const hurt = L.filter(x => x.s.log.pain === 'deutlich' && x.d >= ago(10)).sort((a, b) => a.d < b.d ? 1 : -1)[0];
     if (hurt) { const sp = hurt.s.sport; add('pain', 'Mach gerade etwas ruhiger', `Du hattest zuletzt deutliche Beschwerden (${hurt.s.title}). Erst wenn das weg ist, lohnt es sich, wieder mehr zu machen. Bleibt es, geh zum Arzt.`, ['run', 'bike', 'swim', 'str'].includes(sp) ? { [sp]: Math.max(1, g[sp] - 1), focus: '' } : { focus: '' }); }
@@ -21,7 +21,7 @@ const Coach = (() => {
 
     // Belastung
     const wk = m => L.filter(x => x.d >= m && x.d < P.add(m, 7)).reduce((a, x) => a + x.s.log.min, 0), last = wk(W[0]), before = W.slice(1).map(wk), avg = before.reduce((a, b) => a + b, 0) / before.length;
-    const feel = L.filter(x => x.d >= ago(14) && x.s.log.rpe && x.s.sport !== 'mob').map(x => x.s.log.rpe), hard = feel.filter(x => x >= 7).length;
+    const feel = L.filter(x => x.d >= ago(14) && x.s.log.rpe && !['mob', 'core'].includes(x.s.sport)).map(x => x.s.log.rpe), hard = feel.filter(x => x >= 7).length;
     if (before.length >= 2 && last > 240 && last > avg * 1.4) add('jump', 'Nicht zu schnell steigern', `Letzte Woche waren es ${(last / 60).toFixed(1).replace('.', ',')} Stunden, davor im Schnitt ${(avg / 60).toFixed(1).replace('.', ',')}. Bleib jetzt erst einmal auf diesem Stand.`);
     if (feel.length >= 5 && hard / feel.length > .5) add('hard', 'Du solltest mal mehr locker trainieren', `${hard} deiner letzten ${feel.length} Einheiten waren hart (Gefühl 7 oder mehr). Für Ausdauer sollten die meisten locker sein.`);
 
