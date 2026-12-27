@@ -19,6 +19,7 @@ const App = (() => {
     a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     store('ironman-backup', Date.now()); A.toast('Sicherung liegt in deinen Downloads');
   }
+  const okFood = f => f && typeof f.days === 'object' && Object.entries(f.days).every(([k, L]) => okDay(k) && Array.isArray(L)) ? { days: f.days, words: f.words || {}, no: String(f.no || '') } : { days: {}, words: {}, no: '' };
   const okDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s);
   function load() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json,text/plain';
@@ -26,7 +27,7 @@ const App = (() => {
       try {
         const x = JSON.parse(await i.files[0].text());
         if (x.app !== 'ironman-plan' || !okDay(x.cfg?.start) || !Array.isArray(x.cfg.days) || typeof x.docs !== 'object' || !Object.entries(x.docs).every(([k, w]) => okDay(k) && Array.isArray(w.sessions))) throw 0;
-        old = JSON.parse(JSON.stringify(A.get())); A.set({ cfg: x.cfg, docs: x.docs });
+        old = JSON.parse(JSON.stringify(A.get())); A.set({ cfg: x.cfg, docs: x.docs, food: okFood(x.food) });
         A.toast('Sicherung eingespielt', old.cfg ? () => A.set(old) : null);
       } catch { const e = document.querySelector('#berr'); if (e) e.textContent = 'Das ist keine passende Sicherungsdatei. Es wurde nichts geändert.'; }
     };
