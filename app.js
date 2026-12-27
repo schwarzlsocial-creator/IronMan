@@ -150,12 +150,25 @@ const setHash = () => { if (location.hash !== '#' + ui.tab) location.hash = ui.t
 // Vergangene Wochen festhalten, bevor sich die Grundeinstellungen ändern
 const freeze = () => { const now = P.monday(today()); for (let m = cfg.start; m < now; m = P.add(m, 7)) if (!docs[m]) save(m, week(m)); };
 
+function saveFood(f, msg) {
+  const old = food, put = x => { food = x; try { localStorage.setItem(LS, JSON.stringify({ cfg, docs, food })); } catch { problem = 'Speichern ist hier nicht möglich.'; } };
+  put(f); if (msg) toast(msg, () => put(old));
+}
 function addCore(w) {
   const W = clone(week(w)), min = W.core?.min || 10, i = P.info(cfg, w);
   W.sessions.push(Object.assign(P.make('x-' + Date.now().toString(36), 'core', min, 8, cfg, Math.max(0, i.i), i.phase), { blocks: [], free: true, extra: true, day: w === P.monday(today()) ? P.wd(today()) : 6, status: 'done', log: { min, dist: 0, rounds: [], rm: true, rd: false, rpe: 0, note: '', at: Date.now() } }));
   put(W, 'Bauch und Core abgehakt');
 }
 const A = {
+  eatday: e => { ui.eat.off = Math.max(-6, Math.min(0, ui.eat.off + +e.n)); },
+  eatmeal: e => { ui.eat.meal = e.k; },
+  eatadd: () => {
+    const E = ui.eat, text = E.text.trim(); if (!text) { $('#eat').focus(); return false; }
+    const d = P.add(today(), E.off), L = [...(food.days[d] || []), { meal: E.meal || mealNow(), text, at: Date.now() }], O = ['Frühstück', 'Mittag', 'Snack', 'Abend'];
+    L.sort((a, b) => O.indexOf(a.meal) - O.indexOf(b.meal)); ui.eat = { text: '', meal: '', off: E.off }; saveFood({ ...food, days: { ...food.days, [d]: L } }, 'Eingetragen');
+  },
+  eatdel: e => { const d = P.add(today(), ui.eat.off); saveFood({ ...food, days: { ...food.days, [d]: food.days[d].filter((_, k) => k !== +e.k) } }, 'Gelöscht'); },
+  eatlearn: e => saveFood({ ...food, words: { ...food.words, [e.k]: e.n } }, 'Gemerkt'),
   tab: e => { ui.sheet = null; ui.tab = e.k; ui.off = 0; ui.form = null; setHash(); scrollTo(0, 0); },
   wk: e => ui.off += +e.n,
   open: e => ui.sheet = { kind: 'open', w: e.w, id: e.id },
@@ -215,17 +228,19 @@ const A = {
   rpe: e => { ui.sheet.d.rpe = ui.sheet.d.rpe === +e.n ? 0 : +e.n; keep(); },
   undo: () => { undo?.(); undo = null; $('#toast').classList.remove('on'); }
 };
-App.get = () => ({ cfg, docs });
-App.set = x => { cfg = x.cfg; docs = x.docs; memo = {}; relearn(); problem = ''; try { localStorage.setItem(LS, JSON.stringify({ cfg, docs })); } catch { problem = 'Speichern ist hier nicht möglich.'; } ui = { tab: 'heute', off: 0, sheet: null, form: null }; setHash(); render(); scrollTo(0, 0); };
-App.toast = toast; App.busy = () => !!(ui.sheet || ui.form);
+App.get = () => ({ cfg, docs, food });
+App.set = x => { cfg = x.cfg; docs = x.docs; food = { days: {}, words: {}, no: '', ...x.food }; memo = {}; relearn(); problem = ''; try { localStorage.setItem(LS, JSON.stringify({ cfg, docs, food })); } catch { problem = 'Speichern ist hier nicht möglich.'; } ui = { tab: 'heute', off: 0, sheet: null, form: null }; setHash(); render(); scrollTo(0, 0); };
+App.toast = toast; App.busy = () => !!(ui.sheet || ui.form || ui.eat?.text);
 const keep = () => { const q = ui.sheet; if (q?.kind === 'log') try { localStorage.setItem('ironman-draft', JSON.stringify({ w: q.w, id: q.id, d: q.d })); } catch { } };
 addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b) return; const id = b.id || [b.dataset.a, b.dataset.k, b.dataset.n].join('|'); if (A[b.dataset.a](b.dataset) === false) return; render(); const same = [...document.querySelectorAll('[data-a]')].find(x => (x.id || [x.dataset.a, x.dataset.k, x.dataset.n].join('|')) === id); same?.focus({ preventScroll: true }); });
 addEventListener('input', e => {
   const f = e.target.dataset.f, d = e.target.dataset.d, v = e.target.value;
+  if (e.target.dataset.e === 'text') ui.eat.text = v;
+  if (e.target.dataset.e === 'no') saveFood({ ...food, no: v });
   if (f) { ui.form[f] = v; if (f === 'h') $('#hv').textContent = v; }
   if (d && ui.sheet?.d) { const D = ui.sheet.d; if (/^r\d+$/.test(d)) D.rounds[+d.slice(1)].v = v; else D[d] = v; if ((d === 'dist' || d === 'min') && $('#tempo')) $('#tempo').textContent = tempoTxt(ui.sheet.kind === 'log' ? find()[1] : { sport: P.TYPES[D.type].s }, D); keep(); }
 });
-addEventListener('change', e => { if (e.target.dataset.f === 'rd' || (e.target.dataset.d === 'type' && ['other', 'extra'].includes(ui.sheet?.kind))) render(); });
+addEventListener('change', e => { if (e.target.dataset.f === 'rd' || e.target.dataset.e === 'no' || (e.target.dataset.d === 'type' && ['other', 'extra'].includes(ui.sheet?.kind))) render(); });
 addEventListener('toggle', e => { const k = e.target.dataset?.det; if (k) ui.det = { ...ui.det, [k]: e.target.open }; }, true);
 dlg.addEventListener('cancel', e => { e.preventDefault(); ui.sheet = null; render(); });
 addEventListener('hashchange', () => { const h = location.hash.slice(1); if (cfg && h !== ui.tab && TABS.some(t => t[0] === h)) { ui.tab = h; ui.form = null; render(); } });
@@ -237,7 +252,7 @@ function boot(saved) {
   const h = location.hash.slice(1); if (TABS.some(t => t[0] === h)) ui.tab = h;
   if (saved?.ui) ui = saved.ui;
   window.claude?.hot?.snapshot?.(() => ({ ui }));
-  const local = () => { try { const x = JSON.parse(localStorage.getItem(LS) || 'null'); if (x) { cfg = x.cfg; docs = x.docs || {}; relearn(); } } catch { } if (window.claude) problem = 'Dein Konto ist gerade nicht verbunden. Einträge bleiben nur auf diesem Gerät.'; ready = true; render(); };
+  const local = () => { try { const x = JSON.parse(localStorage.getItem(LS) || 'null'); if (x) { cfg = x.cfg; docs = x.docs || {}; food = { ...food, ...x.food }; relearn(); } } catch { } if (window.claude) problem = 'Dein Konto ist gerade nicht verbunden. Einträge bleiben nur auf diesem Gerät.'; ready = true; render(); };
   if (!window.claude?.use) return local();
   const slow = setTimeout(() => { if (!ready) $('#load').textContent = 'Das Laden dauert länger als sonst. Prüfe deine Verbindung.'; }, 10000);
   Promise.all([claude.use('db'), claude.use('user')]).then(async ([d, u]) => {
