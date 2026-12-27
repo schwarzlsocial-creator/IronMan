@@ -5,15 +5,17 @@ const Coach = (() => {
   const times = n => n === 1 ? '1 Mal' : `${n} Mal`;
 
   // L: [{s, d}] alle erledigten Einheiten. Ergebnis: wichtigste Empfehlung zuerst, set = Vorschlag zum Übernehmen
-  function advise(cfg, L, today, g) {
+  function advise(cfg, L, today, g, checks = {}, tiredFn = () => false) {
     const now = P.monday(today), out = [], ago = n => P.add(today, -n);
     const add = (id, title, text, set) => { const have = !!set && Object.keys(set).every(k => set[k] === g[k]); out.push({ id, title, text, set: have ? undefined : set, have }); };
     // Volle Wochen seit dem Start, höchstens vier
-    const W = []; for (let k = 1; k <= 4; k++) { const m = P.add(now, -7 * k); if (m >= cfg.start) W.push(m); }
-    const R = W.length ? L.filter(x => x.d >= W[W.length - 1] && x.d < now && !['mob', 'core'].includes(x.s.sport)) : [];
+    const W = []; for (let k = 1; k <= 4; k++) { const m = P.add(now, -7 * k); if (m >= cfg.start && P.offDays(cfg, m) < 3) W.push(m); }
+    const R = W.length ? L.filter(x => W.includes(P.monday(x.d)) && !['mob', 'core'].includes(x.s.sport)) : [];
 
     const hurt = L.filter(x => x.s.log.pain === 'deutlich' && x.d >= ago(10)).sort((a, b) => a.d < b.d ? 1 : -1)[0];
     if (hurt) { const sp = hurt.s.sport; add('pain', 'Mach gerade etwas ruhiger', `Du hattest zuletzt deutliche Beschwerden (${hurt.s.title}). Erst wenn das weg ist, lohnt es sich, wieder mehr zu machen. Bleibt es, geh zum Arzt.`, ['run', 'bike', 'swim', 'str'].includes(sp) ? { [sp]: Math.max(1, g[sp] - 1), focus: '' } : { focus: '' }); }
+    const C = Object.entries(checks).filter(([d]) => d >= ago(7) && d <= today), low7 = C.filter(([, c]) => tiredFn(c)).length;
+    if (C.length >= 4 && low7 / C.length >= .5) add('tired', 'Du bist gerade oft müde', `An ${low7} von ${C.length} Tagen warst du morgens platt. Gönn dir ein paar lockere Tage und geh früher ins Bett. Hält es über Wochen an, lass es ärztlich abklären.`);
     if (W.length < 2 || R.length < 6) { return { list: out, need: true }; }
 
     const n = W.length, cnt = {}, want = {}, min = {};
@@ -28,7 +30,7 @@ const Coach = (() => {
     // Entwicklung: letzte 4 Wochen gegen die 4 davor
     const trend = (f, a, b) => { const v = L.filter(x => x.d >= ago(a) && x.d < ago(b)).map(f).filter(Boolean); return v.length >= 3 ? { m: P.med(v), n: v.length } : null; };
     const r1 = trend(x => P.runT(x.s), 28, -1), r0 = trend(x => P.runT(x.s), 56, 28), bv = x => { const v = P.bikeV(x.s), z = x.s.log.rpe; return v && z ? v * 26 / P.KMH[P.zoneOf(z)] : 0; }, b1 = trend(bv, 28, -1), b0 = trend(bv, 56, 28);
-    const dr = r1 && r0 ? (r0.m - r1.m) / r0.m : null, db = b1 && b0 ? (b1.m - b0.m) / b0.m : null, tired = !!hurt || out.some(x => ['jump', 'hard'].includes(x.id));
+    const dr = r1 && r0 ? (r0.m - r1.m) / r0.m : null, db = b1 && b0 ? (b1.m - b0.m) / b0.m : null, tired = !!hurt || out.some(x => ['jump', 'hard', 'tired'].includes(x.id));
     if (dr !== null && dr <= -.03) add('slow', 'Beim Laufen brauchst du vielleicht eine Pause', `Bei gleichem Gefühl bist du rund ${pc(-dr)} % langsamer als vor einem Monat. Oft steckt Müdigkeit dahinter. Lauf eine Woche nur locker und schlaf genug. Hitze, Höhenmeter oder ein Infekt können es aber auch sein.`, { run: Math.max(2, g.run - 1), focus: '' });
 
     // Was zu kurz kommt
