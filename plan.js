@@ -21,6 +21,7 @@ const Plan = (() => {
     'swim-end': { s: 'swim', name: 'Schwimmen Ausdauer', load: 'm' },
     'swim-int': { s: 'swim', name: 'Schwimm-Intervalle', load: 'm' },
     'swim-test': { s: 'swim', name: 'Schwimm-Test', load: 'm', test: 1 },
+    'swim-open': { s: 'swim', name: 'Freiwasser mit Neo', load: 'm' },
     'str-legs': { s: 'str', name: 'Kraft Beine', load: 'h' },
     'str-core': { s: 'str', name: 'Kraft Rumpf und Oberkörper', load: 'l' },
     'mob': { s: 'mob', name: 'Dehnen und Mobilität', load: 'l' },
@@ -96,6 +97,7 @@ const Plan = (() => {
       case 'bike-cad': return [B('warm', { s: 10 * M, z: 1 }), B('int', { n: clamp(Math.round((min - 20) / 5), 4, 10), s: 180, z: 2, rest: 120, rk: 'locker rollen', txt: '95–105 Umdrehungen pro Minute' }), B('cool', { s: 10 * M, z: 1 })];
       case 'bike-test': return [B('warm', { s: 20 * M, z: 1 }), B('main', { s: 30 * M, z: 4, txt: '30 min so hart, wie du gleichmäßig durchhältst' }), B('cool', { s: 10 * M, z: 1 })];
       case 'swim-tech': return [B('warm', { m: 200, z: 1 }), B('int', { n: 8, m: 50, z: 1, rest: 20, rk: 'Pause', txt: 'Technikübungen im Wechsel' }), B('int', { n: clamp(Math.round((min * M / spm('swim', 2, t) - 800) / 115), 3, 12), m: 100, z: 2, rest: 20, rk: 'Pause', txt: 'Sauber schwimmen' }), B('cool', { m: 100, z: 1 })];
+      case 'swim-open': return swimBlocks(type, min);
       case 'swim-end': return [B('warm', { m: 200, z: 1 }), B('int', { n: clamp(Math.round((min * M / spm('swim', 2, t) - 300) / 430), 2, 9), m: 400, z: 2, rest: 30, rk: 'Pause' }), B('cool', { m: 100, z: 1 })];
       case 'swim-int': return [B('warm', { m: 300, z: 1 }), B('int', { n: clamp(Math.round((min * M / spm('swim', 2, t) - 500) / 115), 6, 20), m: 100, z: 4, rest: 20, rk: 'Pause' }), B('cool', { m: 200, z: 1 })];
       case 'swim-test': return [B('warm', { m: 300, z: 1 }), B('main', { m: 400, z: 5, txt: '400 m auf Zeit' }), B('main', { m: 200, z: 1, txt: 'Locker erholen' }), B('main', { m: 200, z: 5, txt: '200 m auf Zeit' }), B('cool', { m: 200, z: 1 })];
@@ -143,6 +145,7 @@ const Plan = (() => {
   }
   function swimBlocks(type, min) {
     const M = 60, w = k => B(k, { s: 5 * M, z: 1 });
+    if (type === 'swim-open') return [B('warm', { s: 5 * M, z: 1, txt: 'Am Ufer entlang einschwimmen, an Neo und Kälte gewöhnen' }), B('int', { n: clamp(Math.round((min - 12) / 6), 3, 10), s: 5 * M, z: 2, rest: 60, rk: 'Pause', txt: 'Alle 6 bis 8 Züge kurz nach vorn schauen und die Richtung prüfen' }), B('cool', { s: 5 * M, z: 1, txt: 'Danach das schnelle Ausziehen vom Neo üben' })];
     if (type === 'swim-int') return [w('warm'), B('int', { n: clamp(Math.round((min - 10) / 2.6), 6, 20), s: 2 * M, z: 4, rest: 40, rk: 'Pause' }), w('cool')];
     if (type === 'swim-end') return [w('warm'), B('int', { n: clamp(Math.round((min - 10) / 9), 2, 8), s: 8 * M, z: 2, rest: 60, rk: 'Pause' }), w('cool')];
     return [w('warm'), B('int', { n: 6, s: 90, z: 1, rest: 30, rk: 'Pause', txt: 'Technikübungen im Wechsel' }), B('int', { n: clamp(Math.round((min - 22) / 3.5), 3, 14), s: 3 * M, z: 2, rest: 30, rk: 'Pause', txt: 'Sauber schwimmen' }), w('cool')];
@@ -169,6 +172,13 @@ const Plan = (() => {
   const goals = (cfg, mon) => goalsFor(cfg.goals, month(add(mon, 3)));
   const FILL = { swim: ['swim-tech', 45], bike: ['bike-base', 60], run: ['run-easy', 35], str: ['str-core', 40], mob: ['mob', 20] };
 
+  // ---------- Pausen: {from, to, kind: krank | urlaub | locker} ----------
+  const pause = (cfg, d) => (cfg.breaks || []).find(b => d >= b.from && d <= b.to) || null;
+  const idle = (cfg, d) => { const b = pause(cfg, d); return !!b && b.kind !== 'locker'; };
+  const offDays = (cfg, mon) => [0, 1, 2, 3, 4, 5, 6].filter(k => idle(cfg, add(mon, k))).length;
+  // Nur Lockeres: im aktiven Urlaub und zwei Tage nach einer Krankheit
+  const softDay = (cfg, d) => pause(cfg, d)?.kind === 'locker' || (cfg.breaks || []).some(b => b.kind === 'krank' && diff(b.to, d) >= 1 && diff(b.to, d) <= 2);
+
   // ---------- Wochenvorlage ----------
   function info(cfg, mon) {
     const i = diff(cfg.start, mon) / 7, to = cfg.race?.date ? diff(mon, monday(cfg.race.date)) / 7 : null;
@@ -184,7 +194,12 @@ const Plan = (() => {
     }
     const test = false;
     if (!i && phase !== 'Rennwoche' && phase !== 'Tapering' && phase !== 'Erholung') f = .65;
-    return { i, to, phase, f, test, easy: rest && !test, label: !i && !['Tapering', 'Rennwoche', 'Erholung'].includes(phase) ? 'Startwoche' : rest && phase !== 'Tapering' && phase !== 'Rennwoche' && phase !== 'Erholung' ? 'Entlastung' : phase };
+    // Nach einer Pause langsam wieder einsteigen
+    const d0 = offDays(cfg, mon), d1 = offDays(cfg, add(mon, -7)), d2 = offDays(cfg, add(mon, -14)), back = phase !== 'Rennwoche' && (d1 >= 4 || d0 >= 4);
+    if (back) f *= d0 + d1 + d2 >= 10 ? .55 : .7; else if (d2 >= 4) f *= .85;
+    if (d0) f *= 1 - d0 / 14;
+    if (back) return { i, to, phase, f, test, pause: d0, back, easy: true, label: d0 >= 4 ? 'Pause' : 'Wiedereinstieg' };
+    return { i, to, phase, f, test, pause: d0, back, easy: rest && !test, label: !i && !['Tapering', 'Rennwoche', 'Erholung'].includes(phase) ? 'Startwoche' : rest && phase !== 'Tapering' && phase !== 'Rennwoche' && phase !== 'Erholung' ? 'Entlastung' : phase };
   }
 
   function template(cfg, mon) {
@@ -208,8 +223,12 @@ const Plan = (() => {
         ['easy', kb ? 'bike-cad' : 'run-easy', clamp(H * .065, 30, 60), 42],
         ['mobA', 'mob', 20, 12], ['mobB', 'mob', 20, 10]];
     }
+    if (w.pause === 7) L = [];
+    // Freiwasser: von Mai bis September eine Schwimmeinheit draußen
+    const mo = +month(add(mon, 3)).slice(5);
+    if (cfg.open !== false && mo >= 5 && mo <= 9 && !['Rennwoche', 'Erholung'].includes(phase) && !w.back) L = L.map(x => x[0] === 'swimB' ? ['swimB', 'swim-open', Math.max(40, x[2]), x[3]] : x);
     // Häufigkeit und Fokus aus den Einstellungen
-    const g = goals(cfg, mon), light = w.easy || w.test || ['Tapering', 'Rennwoche', 'Erholung'].includes(phase);
+    const g = goals(cfg, mon), light = w.easy || w.pause > 0 || w.test || ['Tapering', 'Rennwoche', 'Erholung'].includes(phase);
     for (const sp of Object.keys(FILL)) {
       const mine = L.filter(x => TYPES[x[1]].s === sp).sort((a, b) => b[3] - a[3]);
       L = L.filter(x => !mine.slice(g[sp]).includes(x));
@@ -224,7 +243,7 @@ const Plan = (() => {
     for (const f of cfg.fixed || []) {
       if (f.sport) { // Safe-Tag jede Woche für eine Sportart: die App wählt die passende Einheit
         const near = [0, 4, 5, 6].includes(f.day);
-        const rank = s => s.val - (/^(run|bike)-(long|brick)$/.test(s.type) && f.day < 5 ? 200 : 0) - (legs(s) && near ? 200 : 0);
+        const rank = s => s.val - (/^(run|bike)-(long|brick)$/.test(s.type) && f.day < 5 ? 200 : 0) - (legs(s) && near ? 200 : 0) - (s.type === 'swim-open' ? 100 : 0);
         let hit = S.filter(s => !s.fixed && s.sport === f.sport).sort((a, b) => rank(b) - rank(a))[0];
         if (!hit) { hit = make('f-' + f.id, ...FILL[f.sport], 45, cfg, i, phase); S.push(hit); }
         else if (legs(hit) && near) Object.assign(hit, make(hit.id, 'str-core', 40, hit.val, cfg, i, phase));
@@ -299,7 +318,7 @@ const Plan = (() => {
     return c;
   }
 
-  function place(pool, locked, days, ext, testweek) {
+  function place(pool, locked, days, ext, testweek, soft = []) {
     const out = [], notes = [], ctx = [...locked, ...ext.map(o => ({ ...o, ext: 1 }))];
     let H = pool.filter(s => s.load === 'h').sort((a, b) => b.val - a.val);
     const L = pool.filter(s => s.load !== 'h').sort((a, b) => b.val - a.val);
@@ -308,7 +327,7 @@ const Plan = (() => {
       const go = (k, acc, c) => {
         if (c >= bc) return;
         if (k === H.length) { best = acc; bc = c; return; }
-        for (const d of days) { const pl = [...ctx, ...acc]; if (!why(H[k], d, pl)) go(k + 1, [...acc, { ...H[k], day: d }], c + cost(H[k], d, pl, testweek)); }
+        for (const d of days) { if (soft.includes(d)) continue; const pl = [...ctx, ...acc]; if (!why(H[k], d, pl)) go(k + 1, [...acc, { ...H[k], day: d }], c + cost(H[k], d, pl, testweek)); }
       };
       go(0, [], 0);
       if (best) { ctx.push(...best); out.push(...best); break; }
@@ -321,7 +340,7 @@ const Plan = (() => {
     for (const s of L) {
       let q = s;
       if (s.swap) { const b = blocks('str-core', 40, {}, 0, ''); q = { ...s, type: 'str-core', title: TYPES['str-core'].name, load: 'l', blocks: b, min: 40 }; delete q.swap; }
-      const o = days.filter(d => !why(q, d, ctx)).map(d => [cost(q, d, ctx, testweek), d]).sort((a, b) => a[0] - b[0])[0];
+      const o = days.filter(d => !(soft.includes(d) && (q.load !== 'l' || q.min > 60)) && !why(q, d, ctx)).map(d => [cost(q, d, ctx, testweek), d]).sort((a, b) => a[0] - b[0])[0];
       if (o) { const n = { ...q, day: o[1] }; ctx.push(n); out.push(n); if (s.swap) notes.push('Statt schwerem Beintraining steht Rumpf und Oberkörper im Plan, damit die Beine Pause haben.'); }
       else { out.push({ ...q, off: true }); if (q.sport !== 'mob') notes.push(`${q.title} hat in dieser Woche keinen Platz mehr.`); }
     }
@@ -352,10 +371,10 @@ const Plan = (() => {
     const { w, S } = template(cfg, mon), cur = o.cur?.sessions || [];
     const from = o.today && o.today > mon ? diff(mon, o.today) : 0;
     const keep = cur.filter(logged), ids = new Set(keep.map(s => s.id));
-    const all = o.days?.length ? o.days : (cfg.days || [0, 1, 2, 3, 4, 5, 6]), days = all.filter(d => d >= from);
+    const all = o.days?.length ? o.days : (cfg.days || [0, 1, 2, 3, 4, 5, 6]), days = all.filter(d => d >= from && !idle(cfg, add(mon, d))), soft = [0, 1, 2, 3, 4, 5, 6].filter(d => softDay(cfg, add(mon, d)) || (o.soft || []).includes(d));
     // Alles Offene bleibt auf der Liste. Ein verpasster Safe-Termin wird wieder frei eingeplant.
     let pool = applySafes([...S, ...cur.filter(s => s.extra && !logged(s)).map(s => ({ ...s, off: false }))].filter(s => !ids.has(s.id)), o.safes)
-      .map(s => s.fixed && s.type !== 'race' && (s.day < from || (o.days?.length && !o.days.includes(s.day))) ? { ...s, fixed: false, late: true } : s);
+      .map(s => s.fixed && s.type !== 'race' && (s.day < from || idle(cfg, add(mon, s.day)) || (o.days?.length && !o.days.includes(s.day))) ? { ...s, fixed: false, late: true } : s);
     const nx = add(mon, 7), ext = [...shift(o.prev, -7, o.today), ...applySafes(template(cfg, nx).S, o.next?.safes).filter(s => s.fixed).map(s => ({ ...s, day: s.day + 7 }))], notes = [];
     // Andere Sportarten zählen mit: ab 45 min ersetzen sie eine lockere Einheit, ab 3 h zwei
     const swapped = [];
@@ -366,7 +385,7 @@ const Plan = (() => {
     }
     const had = keep.filter(s => trained(s) && !small(s));
     const boost = o.prev && o.today && o.prev.sessions.some(trained) ? ['swim', 'bike', 'run'].filter(sp => !o.prev.sessions.some(s => s.sport === sp && trained(s))) : [];
-    const run = P => { const lock = [...keep.filter(s => s.status !== 'skip'), ...P.filter(s => s.fixed)]; const r = place(P.filter(s => !s.fixed), lock, days, ext, w.test); return { ...r, out: [...P.filter(s => s.fixed), ...r.out] }; };
+    const run = P => { const lock = [...keep.filter(s => s.status !== 'skip'), ...P.filter(s => s.fixed)]; const r = place(P.filter(s => !s.fixed), lock, days, ext, w.test, soft); return { ...r, out: [...P.filter(s => s.fixed), ...r.out] }; };
     let res;
     if (o.n) {
       const need = Math.max(0, o.n - had.length); let ban = [];
@@ -384,19 +403,23 @@ const Plan = (() => {
     const sessions = [...keep, ...res.out, ...swapped].sort((a, b) => a.day - b.day || (a.time || '~').localeCompare(b.time || '~') || b.val - a.val);
     const fx = sessions.filter(s => s.fixed && !s.off && s.load === 'h');
     fx.forEach((a, x) => fx.slice(x + 1).forEach(b => { if (conflict(a, b, a.day - b.day)) notes.push(`Deine Safe-Tage ${a.title} (${DAYS[a.day]}) und ${b.title} (${DAYS[b.day]}) liegen sehr eng beieinander.`); }));
+    if (w.pause) { res.notes = ['Wegen deiner Pause fallen Einheiten weg. Du musst nichts nachholen.']; notes.length = 0; }
+    else if (soft.some(d => pause(cfg, add(mon, d))?.kind === 'locker')) res.notes = ['Lockerer Urlaub: nur kurze, leichte Einheiten. Du musst nichts nachholen.'];
+    else if (w.back) notes.push('Langsamer Wiedereinstieg nach der Pause: kürzer und ohne Intervalle.');
     // Bauch und Core hat keinen festen Tag, nur eine Anzahl pro Woche
-    const core = { want: w.phase === 'Rennwoche' ? 0 : goals(cfg, mon).core, min: cfg.core?.min || 10 };
-    return { start: mon, label: w.label, core, n: o.n || 0, days: o.days || [], safes: o.safes || {}, notes: [...new Set([...notes, ...res.notes])], sessions };
+    const core = { want: w.phase === 'Rennwoche' || w.pause === 7 ? 0 : goals(cfg, mon).core, min: cfg.core?.min || 10 };
+    return { start: mon, label: w.label, core, n: o.n || 0, days: o.days || [], safes: o.safes || {}, soft: o.soft || [], softDays: soft, notes: [...new Set([...notes, ...res.notes])], sessions };
   }
 
   // Nur was feststeht oder erledigt ist, zählt. Vorschläge weichen aus.
   const solid = (W, s, o) => [...W.sessions.filter(x => !x.off && x.id !== s.id && (trained(x) || (x.fixed && x.status === 'open'))), ...shift(o.prev, -7, o.today).filter(x => trained(x) || x.fixed).map(x => ({ ...x, ext: 1 }))];
   const moves = (W, s, o) => DAYS.map((_, d) => add(W.start, d) < o.today ? 'vorbei' : why(s, d, solid(W, s, o)));
   // Was heute sonst noch sinnvoll wäre, das Wichtigste zuerst
-  const options = (W, d, o) => W.sessions.filter(s => s.status === 'open' && !s.fixed && (s.off || s.day !== d) && !why(s, d, solid(W, s, o))).sort((a, b) => b.val - a.val).slice(0, 3);
+  const options = (W, d, o) => W.sessions.filter(s => !(W.softDays?.includes(d) && s.load !== 'l') && s.status === 'open' && !s.fixed && (s.off || s.day !== d) && !why(s, d, solid(W, s, o))).sort((a, b) => b.val - a.val).slice(0, 3);
   function reason(W, s, o) {
     if (s.type === 'race') return 'Heute zählt es.';
-    if (s.fixed) return 'Das ist dein Safe-Termin.';
+    if (s.fixed) return W.softDays?.includes(s.day) && s.load !== 'l' ? 'Dein Safe-Termin. Mach ihn heute locker und kürzer.' : 'Das ist dein Safe-Termin.';
+    if (W.softDays?.includes(s.day)) return 'Heute bewusst locker, damit du dich erholst.';
     const L = [...W.sessions, ...(o.prev?.sessions || []).map(x => ({ ...x, day: x.day - 7 }))].filter(x => !x.off && x.id !== s.id && x.load === 'h' && (trained(x) || (x.status === 'open' && x.day >= s.day)));
     const y = L.find(x => x.day === s.day - 1 && trained(x)), m = L.find(x => x.day === s.day + 1);
     const done = W.sessions.filter(x => trained(x) && x.sport === s.sport).length;
@@ -420,6 +443,6 @@ const Plan = (() => {
   }
   const dayKind = L => { const x = L.filter(s => !small(s)), m = x.reduce((a, s) => a + s.min, 0); return !x.length ? 'ruhe' : m >= 90 || x.some(s => s.load === 'h') ? 'hart' : 'normal'; };
 
-  return { othLoad, learn, eff, byTime, GOALS, month, goalsFor, goals, med, runT, bikeV, zoneOf, KMH, options, reason, fuel, dayKind, DAYS, LONGDAYS, SPORTS, TYPES, FEEL, RPE, RUN, SWIM, HR, iso, date, add, diff, wd, monday, mmss, target, secOf, distOf, spm, make, info, template, conflict, build, moves, logged, trained, hardEnd, legs };
+  return { pause, idle, offDays, othLoad, learn, eff, byTime, GOALS, month, goalsFor, goals, med, runT, bikeV, zoneOf, KMH, options, reason, fuel, dayKind, DAYS, LONGDAYS, SPORTS, TYPES, FEEL, RPE, RUN, SWIM, HR, iso, date, add, diff, wd, monday, mmss, target, secOf, distOf, spm, make, info, template, conflict, build, moves, logged, trained, hardEnd, legs };
 })();
 if (typeof module !== 'undefined') module.exports = Plan;
