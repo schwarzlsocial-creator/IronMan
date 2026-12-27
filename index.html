@@ -51,7 +51,7 @@ section{padding-block:24px 0}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav button{background:none;border-radius:0;min-height:60px;padding:6px 2px;font-size:14px;color:var(--soft);border-top:4px solid transparent}
 nav button[aria-current=page]{color:var(--ink);border-top-color:var(--run)}
-.today{border:2px solid var(--ink);border-radius:12px;padding:16px}.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.quick button{background:var(--c);color:var(--on);padding:10px 2px;min-height:54px;font-size:15px}.quick [aria-pressed=false]{background:var(--fill);color:var(--ink)}.quick [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
+.tip{border:2px solid var(--run);border-radius:12px;padding:16px;display:grid;gap:10px}.today{border:2px solid var(--ink);border-radius:12px;padding:16px}.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.quick button{background:var(--c);color:var(--on);padding:10px 2px;min-height:54px;font-size:15px}.quick [aria-pressed=false]{background:var(--fill);color:var(--ink)}.quick [aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{padding:8px 14px;min-height:44px}
 details{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:18px;padding:16px 0;list-style:none;display:flex;justify-content:space-between}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:24px;line-height:1}details[open] summary::after{content:"−"}details>div{padding-bottom:18px}
 .safes{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px}.safes button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 2px;min-height:78px}.safes .now{outline:2px solid var(--run)}
@@ -90,6 +90,7 @@ table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;p
 <script src="version.js"></script>
 <script src="data.js"></script>
 <script src="plan.js"></script>
+<script src="coach.js"></script>
 <script src="pwa.js"></script>
 <script src="views.js"></script>
 <script src="app.js"></script>
