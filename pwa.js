@@ -27,7 +27,7 @@ const App = (() => {
       try {
         const x = JSON.parse(await i.files[0].text());
         if (x.app !== 'ironman-plan' || !okDay(x.cfg?.start) || !Array.isArray(x.cfg.days) || typeof x.docs !== 'object' || !Object.entries(x.docs).every(([k, w]) => okDay(k) && Array.isArray(w.sessions))) throw 0;
-        old = JSON.parse(JSON.stringify(A.get())); A.set({ cfg: x.cfg, docs: x.docs, food: okFood(x.food) });
+        old = JSON.parse(JSON.stringify(A.get())); A.set({ cfg: x.cfg, docs: x.docs, food: okFood(x.food), xtra: x.xtra });
         A.toast('Sicherung eingespielt', old.cfg ? () => A.set(old) : null);
       } catch { const e = document.querySelector('#berr'); if (e) e.textContent = 'Das ist keine passende Sicherungsdatei. Es wurde nichts geändert.'; }
     };
