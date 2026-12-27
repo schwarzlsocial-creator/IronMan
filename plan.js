@@ -2,7 +2,7 @@
 const Plan = (() => {
   const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
   const LONGDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
-  const SPORTS = { swim: 'Schwimmen', bike: 'Rad', run: 'Laufen', str: 'Kraft (Gym)', mob: 'Dehnen', oth: 'Andere', race: 'Wettkampf' };
+  const SPORTS = { swim: 'Schwimmen', bike: 'Rad', run: 'Laufen', str: 'Kraft (Gym)', mob: 'Dehnen', core: 'Bauch und Core', oth: 'Andere', race: 'Wettkampf' };
   // load: l = leicht, m = mittel, h = hart
   const TYPES = {
     'run-long': { s: 'run', name: 'Long Run', load: 'h' },
@@ -24,6 +24,7 @@ const Plan = (() => {
     'str-legs': { s: 'str', name: 'Kraft Beine', load: 'h' },
     'str-core': { s: 'str', name: 'Kraft Rumpf und Oberkörper', load: 'l' },
     'mob': { s: 'mob', name: 'Dehnen und Mobilität', load: 'l' },
+    'core': { s: 'core', name: 'Bauch und Core', load: 'l' },
     'other': { s: 'oth', name: 'Andere Sportart', load: 'm' },
     'race': { s: 'race', name: 'Ironman', load: 'h' }
   };
@@ -66,7 +67,7 @@ const Plan = (() => {
   // ---------- Blöcke ----------
   // k: warm|int|main|cool, n Wiederholungen, m Meter oder s Sekunden, z Zone, rest Sekunden, rk Pausenart, sp abweichende Sportart
   const secOf = (b, sport, t) => b.n * (b.s || (b.m || 0) * spm(b.sp || sport, b.z || 2, t)) + Math.max(0, b.n - 1) * (b.rest || 0);
-  const distOf = (b, sport, t) => ['str', 'mob'].includes(sport) ? 0 : b.n * (b.m || (b.s || 0) / spm(b.sp || sport, b.z || 2, t));
+  const distOf = (b, sport, t) => ['str', 'mob', 'core'].includes(sport) ? 0 : b.n * (b.m || (b.s || 0) / spm(b.sp || sport, b.z || 2, t));
   const B = (k, o) => ({ k, n: 1, ...o });
   const r5 = x => Math.max(5, Math.round(x / 5) * 5);
   const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -100,6 +101,10 @@ const Plan = (() => {
       case 'swim-test': return [B('warm', { m: 300, z: 1 }), B('main', { m: 400, z: 5, txt: '400 m auf Zeit' }), B('main', { m: 200, z: 1, txt: 'Locker erholen' }), B('main', { m: 200, z: 5, txt: '200 m auf Zeit' }), B('cool', { m: 200, z: 1 })];
       case 'str-legs': return [B('warm', { s: 480, txt: 'Mobilisieren, leichte Sätze' }), ...[['Kniebeuge', 4, '6 Wdh.', 150], ['Rumänisches Kreuzheben', 3, '8 Wdh.', 120], ['Ausfallschritte', 3, '8 je Seite', 90], ['Wadenheben', 3, '12 Wdh.', 60]].map(([txt, n, each, rest]) => B('ex', { txt, n, each, rest, s: 40 }))];
       case 'str-core': return [B('warm', { s: 300, txt: 'Mobilisieren' }), ...[['Unterarmstütz', 3, '45 s', 45], ['Rudern', 3, '10 Wdh.', 75], ['Liegestütze', 3, '10 Wdh.', 75], ['Seitstütz', 3, '30 s je Seite', 45]].map(([txt, n, each, rest]) => B('ex', { txt, n, each, rest, s: 45 }))];
+      case 'core': {
+        const L = [['Unterarmstütz', 'Käfer (Dead Bug)', 'Seitstütz links', 'Seitstütz rechts', 'Schulterbrücke'], ['Crunches', 'Vierfüßler diagonal strecken', 'Bergsteiger langsam', 'Beinheben', 'Unterarmstütz'], ['Hohlhalte (Hollow Hold)', 'Seitstütz links', 'Seitstütz rechts', 'Russian Twist', 'Rückenstrecker am Boden']][i % 3];
+        return L.map(txt => B('ex', { txt, n: Math.max(1, Math.round(min / 5)), each: '40 s', s: 40, rest: 20 }));
+      }
       case 'mob': return ['Hüftbeuger', 'Oberschenkel vorn und hinten', 'Waden', 'Brust und Schultern', 'Brustwirbelsäule drehen'].map(txt => B('ex', { txt, n: 2, each: '60 s', s: Math.max(60, min * 6) }));
       default: return [];
     }
@@ -146,7 +151,7 @@ const Plan = (() => {
     const swT = byTime(cfg) && TYPES[type].s === 'swim', t = eff(cfg), T = TYPES[type], bl = swT ? swimBlocks(type, min) : blocks(type, min, t, i, phase);
     const s = { id, type, sport: T.s, title: T.name, load: T.load, val, blocks: bl, day: 0, status: 'open' };
     s.min = bl.length ? Math.round(bl.reduce((a, b) => a + secOf(b, T.s, t), 0) / 60) : min;
-    if (T.s === 'str') s.min = min; // mit Umbauen und Wegen im Gym
+    if (['str', 'core'].includes(T.s)) s.min = min; // mit Umbauen und Wegen im Gym
     s.dist = swT ? 0 : Math.round(bl.reduce((a, b) => a + distOf(b, T.s, t), 0));
     if (type === 'bike-long' && s.min < 150) s.load = 'm';
     return s;
@@ -154,7 +159,7 @@ const Plan = (() => {
 
   // ---------- Fokus je Monat ----------
   // goals: {'2027-01': {swim, bike, run, str, mob, focus}}. Ein Monat ohne Eintrag übernimmt den letzten davor.
-  const GOALS = { swim: 2, bike: 2, run: 3, str: 2, mob: 2, focus: '' };
+  const GOALS = { swim: 2, bike: 2, run: 3, str: 2, mob: 2, core: 3, focus: '' };
   const month = d => d.slice(0, 7);
   const goalsFor = (G, key) => {
     const k = Object.keys(G || {}).filter(x => /^\d{4}-\d{2}$/.test(x) && x <= key).sort().pop();
@@ -242,6 +247,9 @@ const Plan = (() => {
   const othLoad = (min, rpe) => rpe >= 7 || (min >= 180 && (!rpe || rpe >= 4)) ? 'h' : rpe >= 4 || min >= 90 || !rpe ? 'm' : 'l';
   const uses = (s, k) => (s.body || []).includes(k);
 
+  // Kleine Zusätze zählen nicht als eigene Einheit
+  const small = s => ['mob', 'core'].includes(s.sport);
+
   // ---------- Regeln ----------
   const hardEnd = s => s.load === 'h' && !['str', 'oth'].includes(s.sport);
   const legs = s => s.type === 'str-legs';
@@ -269,8 +277,8 @@ const Plan = (() => {
   function why(s, day, placed) {
     for (const o of placed) { if (o.id === s.id && o.day > -7 && !o.ext) continue; const c = conflict(s, o, day - o.day); if (c) return c; }
     const race = placed.find(o => o.sport === 'race' && !o.ext); if (race && day >= race.day) return 'Wettkampf';
-    if (s.sport === 'mob') return placed.some(o => o.day === day && o.sport === 'mob' && o.id !== s.id && !o.ext) ? 'schon Dehnen geplant' : null;
-    const on = placed.filter(o => o.day === day && o.sport !== 'mob' && o.id !== s.id && !o.ext);
+    if (small(s)) return placed.some(o => o.day === day && o.sport === s.sport && o.id !== s.id && !o.ext) ? `schon ${SPORTS[s.sport]} geplant` : null;
+    const on = placed.filter(o => o.day === day && !small(o) && o.id !== s.id && !o.ext);
     if (on.length >= 2) return 'schon zwei Einheiten';
     if (on.length && on.reduce((a, o) => a + o.min, 0) + s.min > CAP(day)) return 'Tag ist schon voll';
     return null;
@@ -286,7 +294,7 @@ const Plan = (() => {
       if (d < 2 && ((legs(s) && o.id === 'longRide') || (legs(o) && s.id === 'longRide'))) c += 3;
       if (o.sport === s.sport && d === 0) c += 6;
       if (o.sport === s.sport && d === 1) c += .7;
-      if (d === 0 && s.sport !== 'mob') c += o.sport === 'mob' ? .2 : 1.5 + (o.min + s.min) / 100;
+      if (d === 0 && !small(s)) c += small(o) ? .2 : 1.5 + (o.min + s.min) / 100;
     }
     return c;
   }
@@ -356,7 +364,7 @@ const Plan = (() => {
       const y = pool.filter(s => want.includes(s.sport) && s.load === 'l' && !s.fixed && !s.extra).sort((a, b) => a.val - b.val)[0];
       if (y) { pool = pool.filter(s => s !== y); swapped.push({ ...y, off: true }); notes.push(`${y.title} entfällt, weil ${x.title} dafür zählt.`); }
     }
-    const had = keep.filter(s => trained(s) && s.sport !== 'mob');
+    const had = keep.filter(s => trained(s) && !small(s));
     const boost = o.prev && o.today && o.prev.sessions.some(trained) ? ['swim', 'bike', 'run'].filter(sp => !o.prev.sessions.some(s => s.sport === sp && trained(s))) : [];
     const run = P => { const lock = [...keep.filter(s => s.status !== 'skip'), ...P.filter(s => s.fixed)]; const r = place(P.filter(s => !s.fixed), lock, days, ext, w.test); return { ...r, out: [...P.filter(s => s.fixed), ...r.out] }; };
     let res;
@@ -376,7 +384,9 @@ const Plan = (() => {
     const sessions = [...keep, ...res.out, ...swapped].sort((a, b) => a.day - b.day || (a.time || '~').localeCompare(b.time || '~') || b.val - a.val);
     const fx = sessions.filter(s => s.fixed && !s.off && s.load === 'h');
     fx.forEach((a, x) => fx.slice(x + 1).forEach(b => { if (conflict(a, b, a.day - b.day)) notes.push(`Deine Safe-Tage ${a.title} (${DAYS[a.day]}) und ${b.title} (${DAYS[b.day]}) liegen sehr eng beieinander.`); }));
-    return { start: mon, label: w.label, n: o.n || 0, days: o.days || [], safes: o.safes || {}, notes: [...new Set([...notes, ...res.notes])], sessions };
+    // Bauch und Core hat keinen festen Tag, nur eine Anzahl pro Woche
+    const core = { want: w.phase === 'Rennwoche' ? 0 : goals(cfg, mon).core, min: cfg.core?.min || 10 };
+    return { start: mon, label: w.label, core, n: o.n || 0, days: o.days || [], safes: o.safes || {}, notes: [...new Set([...notes, ...res.notes])], sessions };
   }
 
   // Nur was feststeht oder erledigt ist, zählt. Vorschläge weichen aus.
@@ -400,15 +410,15 @@ const Plan = (() => {
   // DGE 2019: ab 1,5 h Getränk mit 4–8 % Kohlenhydraten und 400–1100 mg Natrium je Liter, sonst nach Durst.
   // Kohlenhydrate: 30–60 g/h bei längeren Einheiten, bis 90 g/h ab etwa 2,5 h.
   function fuel(s) {
-    const h = s.min / 60, gym = ['str', 'mob'].includes(s.sport), long = !gym && s.min >= 90, very = !gym && s.min > 150;
+    const h = s.min / 60, gym = ['str', 'mob', 'core'].includes(s.sport), long = !gym && s.min >= 90, very = !gym && s.min > 150;
     const r = (x, k) => Math.round(x / k) * k, rate = very ? [60, 90] : long ? [30, 60] : null;
     const f = { rate, carbs: rate && rate.map(x => r(x * h, 5)), ml: long ? [r(400 * h, 50), r(800 * h, 50)] : null };
-    f.before = s.sport === 'mob' ? 'Nichts Besonderes nötig.' : long ? '2 bis 3 Stunden vorher eine Mahlzeit mit vielen Kohlenhydraten und wenig Fett, z. B. Haferflocken mit Banane oder Brot mit Honig.' : s.load === 'h' ? '1 bis 2 Stunden vorher ein kleiner Snack mit Kohlenhydraten, z. B. Banane oder Brot mit Marmelade.' : 'Normal essen reicht. Bei Hunger ein kleiner Snack, z. B. eine Banane.';
-    f.during = long ? '' : s.sport === 'mob' ? 'Wasser nach Durst.' : s.min < 40 ? 'Nichts nötig, Wasser nach Durst.' : 'Wasser nach Durst reicht. Elektrolyte brauchst du nur, wenn es heiß ist oder du stark schwitzt.';
-    f.after = s.sport === 'mob' ? 'Nichts Besonderes nötig.' : gym ? 'In den nächsten 2 Stunden 20 bis 40 g Eiweiß, z. B. 250 g Magerquark.' : long || s.load === 'h' ? 'In den nächsten 2 Stunden 20 bis 40 g Eiweiß und reichlich Kohlenhydrate, z. B. Reis mit Hähnchen oder Quark mit Haferflocken und Obst. Dazu trinken und etwas Salziges.' : 'Die nächste normale Mahlzeit mit Eiweiß genügt.';
+    f.before = small(s) ? 'Nichts Besonderes nötig.' : long ? '2 bis 3 Stunden vorher eine Mahlzeit mit vielen Kohlenhydraten und wenig Fett, z. B. Haferflocken mit Banane oder Brot mit Honig.' : s.load === 'h' ? '1 bis 2 Stunden vorher ein kleiner Snack mit Kohlenhydraten, z. B. Banane oder Brot mit Marmelade.' : 'Normal essen reicht. Bei Hunger ein kleiner Snack, z. B. eine Banane.';
+    f.during = long ? '' : small(s) ? 'Wasser nach Durst.' : s.min < 40 ? 'Nichts nötig, Wasser nach Durst.' : 'Wasser nach Durst reicht. Elektrolyte brauchst du nur, wenn es heiß ist oder du stark schwitzt.';
+    f.after = small(s) ? 'Nichts Besonderes nötig.' : gym ? 'In den nächsten 2 Stunden 20 bis 40 g Eiweiß, z. B. 250 g Magerquark.' : long || s.load === 'h' ? 'In den nächsten 2 Stunden 20 bis 40 g Eiweiß und reichlich Kohlenhydrate, z. B. Reis mit Hähnchen oder Quark mit Haferflocken und Obst. Dazu trinken und etwas Salziges.' : 'Die nächste normale Mahlzeit mit Eiweiß genügt.';
     return f;
   }
-  const dayKind = L => { const x = L.filter(s => s.sport !== 'mob'), m = x.reduce((a, s) => a + s.min, 0); return !x.length ? 'ruhe' : m >= 90 || x.some(s => s.load === 'h') ? 'hart' : 'normal'; };
+  const dayKind = L => { const x = L.filter(s => !small(s)), m = x.reduce((a, s) => a + s.min, 0); return !x.length ? 'ruhe' : m >= 90 || x.some(s => s.load === 'h') ? 'hart' : 'normal'; };
 
   return { othLoad, learn, eff, byTime, GOALS, month, goalsFor, goals, med, runT, bikeV, zoneOf, KMH, options, reason, fuel, dayKind, DAYS, LONGDAYS, SPORTS, TYPES, FEEL, RPE, RUN, SWIM, HR, iso, date, add, diff, wd, monday, mmss, target, secOf, distOf, spm, make, info, template, conflict, build, moves, logged, trained, hardEnd, legs };
 })();
