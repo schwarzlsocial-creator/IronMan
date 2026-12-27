@@ -38,9 +38,13 @@ function sheet() {
     const O = W.sessions.filter(s => s.status === 'open' && s.type !== 'race' && !(s.fixed && s.day === q.k)).sort((a, b) => b.val - a.val);
     h = head(`Safe am ${P.LONGDAYS[q.k]}`) + `<div class="in">${on.length ? `<div>${on.map(s => `<div class="fx"><span><b>${esc(s.title)}</b><br><span class="soft">${s.fx ? 'jede Woche' : 'nur diese Woche'}${s.time ? ', ' + esc(s.time) + ' Uhr' : ''}</span></span><button data-a="unsafe" data-id="${esc(s.id)}">${s.fx ? 'Diese Woche lösen' : 'Lösen'}</button></div>`).join('')}</div>` : ''}<div class="seg"><button data-a="sw" data-n="0" aria-pressed="${!D.all}">Nur diese Woche</button><button data-a="sw" data-n="1" aria-pressed="${D.all}">Jede Woche</button></div><label for="d-time">Uhrzeit (freiwillig)<input id="d-time" data-d="time" type="time" value="${esc(D.time)}"></label><div><p style="font-weight:600;margin-bottom:6px">Was ist sicher?</p><div class="dayb">${D.all ? ['swim', 'bike', 'run', 'str', 'mob'].map(k => `<button data-a="safeall" data-k="${k}"><span>${P.SPORTS[k]}</span><small>die App wählt die Einheit</small></button>`).join('') : O.map(s => { const R = P.moves(W, s, env(q.w))[q.k]; return `<button data-a="safeok" data-id="${esc(s.id)}"><span>${esc(s.title)}</span><small>${R ? 'eng: ' + esc(R) : hm(s.min)}</small></button>`; }).join('')}</div></div></div>`;
   }
+  if (q.kind === 'core') {
+    const W = week(q.w), i = P.info(cfg, q.w), ex = P.make('c', 'core', W.core?.min || 10, 8, cfg, Math.max(0, i.i) + coreDone(W).length, i.phase);
+    h = head('Bauch und Core', 'core') + `<div class="in"><p>${ex.min} Minuten, je Übung 40 Sekunden und 20 Sekunden Pause. Bei jedem Mal wechseln die Übungen.</p><div>${ex.blocks.map(b => `<div class="fx"><b>${esc(b.txt)}</b><span>${b.n}x</span></div>`).join('')}</div>${q.w <= P.monday(today()) ? '<button class="pri" data-a="coreok">Erledigt</button>' : ''}<button data-a="tab" data-k="plan">Anzahl und Dauer ändern</button></div>`;
+  }
   if (q.kind === 'other') {
     const D = q.d, W = week(q.w), s = q.id && W.sessions.find(x => x.id === q.id), sp = P.TYPES[D.type].s;
-    h = head('Was hast du gemacht?', sp) + `<div class="in">${s ? `<p>Geplant war ${esc(s.title)}, ${hm(s.min)}.</p>` : ''}<label for="d-day">Tag<select id="d-day" data-d="day">${P.LONGDAYS.map((n, k) => P.add(q.w, k) <= today() ? `<option value="${k}"${+D.day === k ? ' selected' : ''}>${n}, ${dm(P.add(q.w, k))}</option>` : '').join('')}</select></label><div class="quick">${Object.keys(QUICK).map(k => `<button class="${k}" data-a="ospt" data-k="${k}" aria-pressed="${sp === k}">${({ str: 'Kraft', oth: 'Andere' })[k] || P.SPORTS[k]}</button>`).join('')}</div>${sp === 'oth' ? othFields(D) : sp === 'mob' ? '' : `<label for="d-type">Art<select id="d-type" data-d="type">${Object.entries(P.TYPES).filter(([, T]) => T.s === sp && !T.test).map(([k, T]) => `<option value="${k}"${k === D.type ? ' selected' : ''}>${T.name}</option>`).join('')}</select></label>`}<div class="two"><label for="d-min">Dauer (min)<input id="d-min" data-d="min" value="${esc(D.min)}" inputmode="numeric" placeholder="45"></label>${['bike', 'run', 'oth', ...(P.byTime(cfg) ? [] : ['swim'])].includes(sp) ? `<label for="d-dist">Distanz ${sp === 'swim' ? '(m)' : '(km)'}<input id="d-dist" data-d="dist" value="${esc(D.dist)}" inputmode="decimal" placeholder="freiwillig"></label>` : ''}${['bike', 'run', 'swim', 'oth'].includes(sp) ? `<label for="d-hr">Puls im Schnitt<input id="d-hr" data-d="hr" value="${esc(D.hr)}" inputmode="numeric" placeholder="freiwillig"></label>` : ''}</div><p class="soft" id="tempo" role="status">${tempoTxt({ sport: sp }, D)}</p>${feel(D)}<label for="d-note">Notiz (freiwillig)<textarea id="d-note" data-d="note" rows="2" maxlength="400">${esc(D.note)}</textarea></label><p class="err" id="lerr" role="alert"></p><button class="pri" data-a="otherok">Als erledigt speichern</button></div>`;
+    h = head('Was hast du gemacht?', sp) + `<div class="in">${s ? `<p>Geplant war ${esc(s.title)}, ${hm(s.min)}.</p>` : ''}<label for="d-day">Tag<select id="d-day" data-d="day">${P.LONGDAYS.map((n, k) => P.add(q.w, k) <= today() ? `<option value="${k}"${+D.day === k ? ' selected' : ''}>${n}, ${dm(P.add(q.w, k))}</option>` : '').join('')}</select></label><div class="quick">${Object.keys(QUICK).map(k => `<button class="${k}" data-a="ospt" data-k="${k}" aria-pressed="${sp === k}">${({ str: 'Kraft', core: 'Bauch', oth: 'Andere Sportart' })[k] || P.SPORTS[k]}</button>`).join('')}</div>${sp === 'oth' ? othFields(D) : ['mob', 'core'].includes(sp) ? '' : `<label for="d-type">Art<select id="d-type" data-d="type">${Object.entries(P.TYPES).filter(([, T]) => T.s === sp && !T.test).map(([k, T]) => `<option value="${k}"${k === D.type ? ' selected' : ''}>${T.name}</option>`).join('')}</select></label>`}<div class="two"><label for="d-min">Dauer (min)<input id="d-min" data-d="min" value="${esc(D.min)}" inputmode="numeric" placeholder="45"></label>${['bike', 'run', 'oth', ...(P.byTime(cfg) ? [] : ['swim'])].includes(sp) ? `<label for="d-dist">Distanz ${sp === 'swim' ? '(m)' : '(km)'}<input id="d-dist" data-d="dist" value="${esc(D.dist)}" inputmode="decimal" placeholder="freiwillig"></label>` : ''}${['bike', 'run', 'swim', 'oth'].includes(sp) ? `<label for="d-hr">Puls im Schnitt<input id="d-hr" data-d="hr" value="${esc(D.hr)}" inputmode="numeric" placeholder="freiwillig"></label>` : ''}</div><p class="soft" id="tempo" role="status">${tempoTxt({ sport: sp }, D)}</p>${feel(D)}<label for="d-note">Notiz (freiwillig)<textarea id="d-note" data-d="note" rows="2" maxlength="400">${esc(D.note)}</textarea></label><p class="err" id="lerr" role="alert"></p><button class="pri" data-a="otherok">Als erledigt speichern</button></div>`;
   }
   if (q.kind === 'short') {
     const D = q.d;
@@ -118,7 +122,7 @@ function saveCfg() {
   const race = { name: f.rn.trim(), date: f.rd || '' };
   if (race.date && race.date < start) return bad('Der Ironman muss nach dem Start liegen.');
   if (!first) freeze();
-  save('cfg', { ...(cfg || defaults()), start, hours: +f.h, days: [...f.days].sort(), fixed: f.fixed, race, tests, goals: f.goals, swimTime: f.st });
+  save('cfg', { ...(cfg || defaults()), start, hours: +f.h, days: [...f.days].sort(), fixed: f.fixed, race, tests, goals: f.goals, core: f.core, swimTime: f.st });
   ui.form = null; ui.tab = first ? 'heute' : 'woche'; ui.off = 0; setHash(); scrollTo(0, 0); toast(first ? 'Dein Plan steht' : 'Plan angepasst'); return true;
 }
 // Etwas anderes gemacht: Plan-Einheit ersetzen, mit einer passenden tauschen oder nachtragen
@@ -146,14 +150,19 @@ const setHash = () => { if (location.hash !== '#' + ui.tab) location.hash = ui.t
 // Vergangene Wochen festhalten, bevor sich die Grundeinstellungen ändern
 const freeze = () => { const now = P.monday(today()); for (let m = cfg.start; m < now; m = P.add(m, 7)) if (!docs[m]) save(m, week(m)); };
 
+function addCore(w) {
+  const W = clone(week(w)), min = W.core?.min || 10, i = P.info(cfg, w);
+  W.sessions.push(Object.assign(P.make('x-' + Date.now().toString(36), 'core', min, 8, cfg, Math.max(0, i.i), i.phase), { blocks: [], free: true, extra: true, day: w === P.monday(today()) ? P.wd(today()) : 6, status: 'done', log: { min, dist: 0, rounds: [], rm: true, rd: false, rpe: 0, note: '', at: Date.now() } }));
+  put(W, 'Bauch und Core abgehakt');
+}
 const A = {
-  tab: e => { ui.tab = e.k; ui.off = 0; ui.form = null; setHash(); scrollTo(0, 0); },
+  tab: e => { ui.sheet = null; ui.tab = e.k; ui.off = 0; ui.form = null; setHash(); scrollTo(0, 0); },
   wk: e => ui.off += +e.n,
   open: e => ui.sheet = { kind: 'open', w: e.w, id: e.id },
   close: () => ui.sheet = null,
   log: e => { const w = e.w || ui.sheet.w, id = e.id || ui.sheet.id; ui.sheet = { kind: 'log', w, id }; const [, s] = find(); ui.sheet.d = draftOf(s); try { const d = JSON.parse(localStorage.getItem('ironman-draft') || 'null'); if (!s.log && d?.w === w && d.id === id && d.d.rounds.length === ui.sheet.d.rounds.length && 'pain' in d.d) ui.sheet.d = d.d; } catch { } },
   quick: e => { ui.sheet = { w: e.w, id: e.id }; const [, s] = find(), D = draftOf(s); editSes((n, W) => { if (W.start === P.monday(today()) && n.type !== 'race') n.day = P.wd(today()); n.off = false; n.status = 'done'; n.log = { min: s.min, dist: s.dist, rm: false, rd: false, rounds: D.rounds, rpe: 0, note: '', at: Date.now() }; }, 'Wie geplant eingetragen'); },
-  tick: e => { ui.sheet = { w: e.w, id: e.id }; const [, s] = find(); if (P.trained(s)) A.reopen(); else if (s.sport === 'mob') A.quick(e); else { ui.sheet = null; A.log(e); } },
+  tick: e => { ui.sheet = { w: e.w, id: e.id }; const [, s] = find(); if (P.trained(s)) A.reopen(); else if (['mob', 'core'].includes(s.sport)) A.quick(e); else { ui.sheet = null; A.log(e); } },
   other: e => { const w = e.w || ui.sheet.w, id = e.id || (e.w ? '' : ui.sheet.id), s = id && week(w).sessions.find(x => x.id === id); ui.sheet = { kind: 'other', w, id, d: { day: s && P.add(w, s.day) <= today() ? s.day : w === P.monday(today()) ? P.wd(today()) : +e.k || 0, type: e.n ? QUICK[e.n] : s && !P.TYPES[s.type].test ? s.type : 'run-easy', name: s?.sport === 'oth' ? s.title : '', body: [...(s?.body || [])], min: '', dist: '', hr: '', rpe: 0, note: '' } }; },
   otherok: () => saveOther(),
   savelog: () => { if (!saveLog()) return false; try { localStorage.removeItem('ironman-draft'); } catch { } },
@@ -169,8 +178,15 @@ const A = {
   safeall: e => { const q = ui.sheet, old = clone(cfg); freeze(); save('cfg', { ...cfg, fixed: [...cfg.fixed, { id: Date.now().toString(36), sport: e.k, day: q.k, time: q.d.time }] }); ui.sheet = null; toast(`${P.SPORTS[e.k]} ist jetzt jeden ${P.LONGDAYS[q.k]} safe`, () => save('cfg', old)); },
   unsafe: e => { const q = ui.sheet, id = e.id || q.id, W = clone(week(q.w)); W.safes = { ...W.safes, [id]: null }; put(W, 'Safe gelöst'); if (!e.id) ui.sheet = null; },
   n: e => { const W = clone(week(e.w)); W.n = +e.n; if (!+e.n) W.days = []; put(W, +e.n ? `Die ${e.n} sinnvollsten Einheiten stehen` : 'Wieder die ganze Woche'); },
+  cm: e => ui.form.core.min = +e.n,
+  core: e => ui.sheet = { kind: 'core', w: e.w },
+  coreok: () => { const w = ui.sheet.w; ui.sheet = null; addCore(w); },
+  coretick: e => {
+    const W = clone(week(e.w)), D = coreDone(W); if (+e.k >= D.length) return addCore(e.w);
+    const x = D.sort((a, b) => a.day - b.day || (a.log.at || 0) - (b.log.at || 0)).pop(); W.sessions = W.sessions.filter(s => s !== x); put(W, 'Haken entfernt');
+  },
   gm: e => ui.form.gm = nextMonth(ui.form.gm, +e.n),
-  stp: e => { const f = ui.form, g = { ...fg(f) }; g[e.k] = Math.max(0, Math.min(5, g[e.k] + +e.n)); f.goals[f.gm] = g; },
+  stp: e => { const f = ui.form, g = { ...fg(f) }; g[e.k] = Math.max(0, Math.min(e.k === 'core' ? 7 : 5, g[e.k] + +e.n)); f.goals[f.gm] = g; },
   foc: e => { const f = ui.form; f.goals[f.gm] = { ...fg(f), focus: e.k }; },
   editmonth: () => { A.tab({ k: 'plan' }); setTimeout(() => $('#fokus')?.scrollIntoView(), 0); },
   tip: e => { const x = advice().list.find(x => x.id === e.k); if (!x?.set) return; const old = clone(cfg), m = tipMonth(); freeze(); save('cfg', { ...cfg, goals: { ...cfg.goals, [m]: { ...P.goalsFor(cfg.goals, m), ...x.set } }, tips: { ...cfg.tips, [x.id]: m + '!' } }); toast(`Übernommen für ${monthName(m)}`, () => save('cfg', old)); },
