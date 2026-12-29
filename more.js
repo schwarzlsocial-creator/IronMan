@@ -28,18 +28,38 @@ const pauseHero = b => `<div class="hero rest"><div class="wrap"><div class="top
 const breakList = () => { const L = (cfg?.breaks || []).filter(b => b.to >= P.add(today(), -30)); return `<section class="stackv"><h2>Krank oder Urlaub</h2><p class="soft">Der Plan macht in der Zeit Pause und steigt danach langsam wieder ein. Verpasstes musst du nicht nachholen.</p><div>${L.map(b => `<div class="fx"><span><b>${KIND[b.kind]}</b><br>${dm(b.from)} bis ${dm(b.to)}</span><button data-a="delbreak" data-k="${b.id}">Entfernen</button></div>`).join('')}</div><button data-a="break" data-k="urlaub">Pause eintragen</button></section>`; };
 
 // ---------- Gym-Gewichte ----------
+// Freie Einträge aus dem Gym: Übung und höchstes Gewicht. Ältere Einträge mit festen Übungen zählen mit.
 function lifts() {
-  const m = new Map();
-  entries().sort((a, b) => a.d < b.d ? -1 : 1).forEach(({ s, d }) => (s.log.rounds || []).forEach(q => { const b = s.blocks[q.b], v = num(q.v); if (b?.each && v > 0) { if (!m.has(b.txt)) m.set(b.txt, []); m.get(b.txt).push({ d, v, ok: q.ok, rpe: s.log.rpe || 0, pain: s.log.pain === 'deutlich' }); } }));
+  const m = new Map(), put = (n, x) => { const k = [...m.keys()].find(y => y.toLowerCase() === n.toLowerCase()) || n; if (!m.has(k)) m.set(k, []); m.get(k).push(x); };
+  entries().sort((a, b) => a.d < b.d ? -1 : 1).forEach(({ s, d }) => {
+    (s.log.rounds || []).forEach(q => { const b = s.blocks[q.b], v = num(q.v); if (s.sport === 'str' && b?.each && v > 0) put(b.txt, { d, v }); });
+    (s.log.lifts || []).forEach(x => { if (x.kg > 0) put(x.n, { d, v: x.kg }); });
+  });
   return m;
 }
-const LEGS = /kniebeuge|kreuzheben|ausfall|waden/i;
-function liftHint(txt, before) {
-  const L = (lifts().get(txt) || []).filter(x => x.d < before); if (!L.length) return '';
-  const a = L[L.length - 1], b = L[L.length - 2], step = LEGS.test(txt) ? 5 : 2.5;
-  const up = b && a.v === b.v && a.ok && b.ok && a.rpe && a.rpe <= 7 && !a.pain;
-  return `Zuletzt ${nf(a.v)} kg (${dm(a.d)})${up ? `. Zweimal gut geschafft, probier ${nf(a.v + step)} kg` : a.pain ? '. Letztes Mal mit Beschwerden, lieber leichter' : ''}`;
+function liftLast(name, before) {
+  const k = [...lifts()].find(([n]) => n.toLowerCase() === String(name).trim().toLowerCase()), L = (k?.[1] || []).filter(x => x.d < before); if (!L.length) return '';
+  const a = L[L.length - 1], top = Math.max(...L.map(x => x.v));
+  return `Zuletzt ${nf(a.v)} kg (${dm(a.d)})${top > a.v ? `, Bestwert ${nf(top)} kg` : ''}`;
 }
+const LIFTS = ['Bankdrücken', 'Kniebeuge', 'Kreuzheben', 'Schulterdrücken', 'Klimmzüge', 'Rudern'];
+function liftFields(D, date) {
+  const used = D.lifts.map(x => x.n.trim().toLowerCase()), more = [...new Set([...lifts().keys(), ...LIFTS])].filter(n => !used.includes(n.toLowerCase())).slice(0, 8);
+  return `<div><p style="font-weight:600;margin-bottom:6px">Waren die Beine schwer dran?</p><div class="seg"><button data-a="llegs" data-n="0" aria-pressed="${!D.legs}">Nein</button><button data-a="llegs" data-n="1" aria-pressed="${!!D.legs}">Ja</button></div><p class="soft" style="margin-top:6px">Bei Ja hält der Plan am Tag danach Abstand zu harten Läufen und Radeinheiten.</p></div>
+  <div class="stackv" style="gap:10px"><p style="font-weight:600">Gewichte (freiwillig)</p>${D.lifts.map((x, k) => `<div><div class="lift"><input id="ln${k}" data-d="ln${k}" data-date="${date}" value="${esc(x.n)}" maxlength="40" aria-label="Übung" placeholder="Übung"><input id="lk${k}" data-d="lk${k}" value="${esc(x.kg)}" inputmode="decimal" aria-label="Höchstes Gewicht in kg" placeholder="max. kg"><button data-a="liftdel" data-k="${k}" aria-label="Zeile entfernen">✕</button></div><p class="soft" id="lh${k}">${esc(liftLast(x.n, date))}</p></div>`).join('')}<div class="chips">${more.map(n => `<button data-a="liftadd" data-k="${esc(n)}">+ ${esc(n)}</button>`).join('')}<button data-a="liftadd" data-k="">+ Eigene Übung</button></div></div>`;
+}
+// Prüft die Zeilen: gibt die Liste zurück oder einen Fehlertext
+function readLifts(D) {
+  const out = [];
+  for (const x of D.lifts || []) {
+    const n = x.n.trim(), t = String(x.kg).trim(), kg = t ? num(t) : 0; if (!n && !t) continue;
+    if (!n) return 'Trag zum Gewicht noch die Übung ein.';
+    if (kg === null || kg < 0 || kg > 600) return `Prüf bitte das Gewicht bei ${n}.`;
+    out.push({ n, kg });
+  }
+  return out;
+}
+const liftText = L => (L || []).map(x => x.kg ? `${x.n} ${nf(x.kg)} kg` : x.n).join(', ');
 
 // ---------- Kurven ----------
 const CURVES = {
@@ -94,6 +114,9 @@ const More = {
     }
   },
   act: {
+    llegs: e => { ui.sheet.d.legs = e.n === '1'; keep(); },
+    liftadd: e => { ui.sheet.d.lifts.push({ n: e.k, kg: '' }); keep(); },
+    liftdel: e => { ui.sheet.d.lifts.splice(+e.k, 1); keep(); },
     chk: e => { const t = today(), c = { ...xtra.check[t], [e.k]: +e.n }; if (full(c)) ui.recheck = false; saveX({ ...xtra, check: { ...xtra.check, [t]: c } }); },
     recheck: () => { ui.recheck = true; },
     softday: () => { const W = clone(week(P.monday(today()))), d = P.wd(today()); W.soft = [...new Set([...(W.soft || []), d])]; put(W, 'Heute nur Lockeres. Der Rest passt sich an'); },
