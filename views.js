@@ -57,6 +57,7 @@ const label = (b, sp) => b.k === 'cool' ? (sp === 'run' ? 'Auslaufen' : sp === '
 function blockList(s) {
   if (s.free) return '';
   if (s.sport === 'oth') return '';
+  if (s.sport === 'str' && !s.blocks.length) return `<p class="hint">Übungen machst du frei. ${s.type === 'str-legs' ? 'Heute passen schwere Beine gut in die Woche.' : 'Schwere Beine lass heute lieber weg, damit sie für die harten Einheiten frisch sind.'} Beim Eintragen kannst du Gewichte notieren.</p>`;
   const lake = s.type === 'swim-open' ? '<p class="hint">Schwimm im Freiwasser nie allein, nimm eine Boje und eine bunte Badekappe und geh nur, wo Schwimmen erlaubt ist. Bei Kälte kurz bleiben, bei Gewitter sofort raus.</p>' : '';
   if (!s.blocks.length) return `<p class="hint">${s.sport === 'race' ? 'Dein Wettkampftag. Viel Spaß!' : 'Den Inhalt gibt dein Trainer oder eure Gruppe vor. Trag danach ein, was ihr gemacht habt.'}</p>`;
   return lake + s.blocks.map(b => {
@@ -80,7 +81,7 @@ const istSoll = s => {
   const o = [];
   if (s.orig && s.orig.type !== s.type) o.push(`statt ${s.orig.title}`);
   const one = (soll, ist, f) => { const d = ist - soll; return s.free || Math.abs(d) < Math.max(1, soll * .01) ? f(ist) : `${f(ist)} (Soll ${f(soll)})`; };
-  if (L.dist) o.push(one(s.dist, L.dist, x => dst(x, s.sport))); o.push(one(s.min, L.min, hm));
+  if (L.lifts?.length) o.push(liftText(L.lifts)); if (L.dist) o.push(one(s.dist, L.dist, x => dst(x, s.sport))); o.push(one(s.min, L.min, hm));
   if (pace(s, L)) o.push(pace(s, L)); if (L.hr) o.push(`Puls ${L.hr}${L.hrx ? `, max. ${L.hrx}` : ''}`); if (L.up) o.push(`${nf(L.up, 0)} Höhenmeter`);
   if (L.rpe) o.push(`Gefühl ${L.rpe}/10`); if (L.sleep) o.push(`${nf(L.sleep)} h Schlaf`); if (L.pain && L.pain !== 'keine') o.push(`Beschwerden: ${L.pain}`);
   return o.join(' · ');
@@ -176,7 +177,7 @@ ${(() => { const a = advice(), m = P.month(today() < cfg.start ? cfg.start : tod
 <section><h2>Bisher trainiert</h2><div class="nums" style="display:flex;flex-wrap:wrap;gap:24px;margin-top:10px">${['swim', 'bike', 'run'].map(x => `<div><div class="big" style="font-size:34px">${x === 'swim' && P.byTime(cfg) ? hm(tm(x)) : dst(sum(x), x === 'swim' ? 'run' : x)}</div>${P.SPORTS[x]}</div>`).join('')}${tm('oth') ? `<div><div class="big" style="font-size:34px">${hm(tm('oth'))}</div>Andere</div>` : ''}</div></section>
   <section><h2>Deine Werte</h2>${val.map(([n, v, q]) => `<div class="fx"><span>${n}<br><span class="soft">${q}</span></span><b>${v ? esc(v) : 'offen'}</b></div>`).join('')}<p class="soft" style="margin-top:10px">Die Schwelle ist das Tempo, das du etwa eine Stunde am Limit halten könntest. Die App schätzt sie aus Strecke, Dauer, Puls und Gefühl. Je ehrlicher das Gefühl, desto besser passt es.</p></section>
   <section><details data-det="zonen"${ui.det?.zonen ? ' open' : ''}><summary>Deine Tempo- und Pulsbereiche</summary><div><table><thead><tr><th>Bereich</th><th>Laufen</th><th>Rad</th><th>Schwimmen</th></tr></thead><tbody>${[1, 2, 3, 4, 5].map(z => `<tr><td><b>${z}</b><br>${P.FEEL[z].split(',')[0]}</td>${['run', 'bike', 'swim'].map(sp => `<td>${P.target(sp, z, t).filter((x, k, a) => a.length === 1 || !x.startsWith('Gefühl')).map(esc).join('<br>')}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details></section>
-  ${(() => { const M = [...lifts()].filter(([, L]) => L.length); return M.length ? `<section><h2>Gym-Gewichte</h2>${M.map(([n, L]) => `<div class="fx"><span>${esc(n)}</span><b>${L.length > 1 && L[0].v !== L[L.length - 1].v ? `${nf(L[0].v)} auf ` : ''}${nf(L[L.length - 1].v)} kg</b></div>`).join('')}</section>` : ''; })()}
+  ${(() => { const M = [...lifts()]; return M.length ? `<section><h2>Gym-Gewichte</h2>${M.map(([n, L]) => { const a = L[L.length - 1], top = Math.max(...L.map(x => x.v)); return `<div class="fx"><span>${esc(n)}<br><span class="soft">zuletzt am ${dm(a.d)}${top > a.v ? `, Bestwert ${nf(top)} kg` : ''}${L.length > 1 ? `, angefangen mit ${nf(L[0].v)} kg` : ''}</span></span><b>${nf(a.v)} kg</b></div>`; }).join('')}</section>` : ''; })()}
 ${gearBox()}
 <section class="stackv"><h2>Rennplan</h2><p class="soft">Geschätzte Zielzeit, Verpflegung und Packliste für den Ironman.</p><button data-a="raceplan">Rennplan öffnen</button></section>
 ${cfg.hist?.length ? `<section><h2>Frühere Tests</h2>${[...cfg.hist].reverse().slice(0, 12).map(h => `<div class="fx"><span>${dm(h.date)}${h.date.slice(0, 4)} ${esc(P.SPORTS[h.sport])}</span><b>${esc(h.txt)}</b></div>`).join('')}</section>` : ''}
