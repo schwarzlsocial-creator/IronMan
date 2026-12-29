@@ -22,8 +22,8 @@ const Plan = (() => {
     'swim-int': { s: 'swim', name: 'Schwimm-Intervalle', load: 'm' },
     'swim-test': { s: 'swim', name: 'Schwimm-Test', load: 'm', test: 1 },
     'swim-open': { s: 'swim', name: 'Freiwasser mit Neo', load: 'm' },
-    'str-legs': { s: 'str', name: 'Kraft Beine', load: 'h' },
-    'str-core': { s: 'str', name: 'Kraft Rumpf und Oberkörper', load: 'l' },
+    'str-legs': { s: 'str', name: 'Gym mit Beinen', load: 'h' },
+    'str-core': { s: 'str', name: 'Gym ohne schwere Beine', load: 'l' },
     'mob': { s: 'mob', name: 'Dehnen und Mobilität', load: 'l' },
     'core': { s: 'core', name: 'Bauch und Core', load: 'l' },
     'other': { s: 'oth', name: 'Andere Sportart', load: 'm' },
@@ -101,8 +101,8 @@ const Plan = (() => {
       case 'swim-end': return [B('warm', { m: 200, z: 1 }), B('int', { n: clamp(Math.round((min * M / spm('swim', 2, t) - 300) / 430), 2, 9), m: 400, z: 2, rest: 30, rk: 'Pause' }), B('cool', { m: 100, z: 1 })];
       case 'swim-int': return [B('warm', { m: 300, z: 1 }), B('int', { n: clamp(Math.round((min * M / spm('swim', 2, t) - 500) / 115), 6, 20), m: 100, z: 4, rest: 20, rk: 'Pause' }), B('cool', { m: 200, z: 1 })];
       case 'swim-test': return [B('warm', { m: 300, z: 1 }), B('main', { m: 400, z: 5, txt: '400 m auf Zeit' }), B('main', { m: 200, z: 1, txt: 'Locker erholen' }), B('main', { m: 200, z: 5, txt: '200 m auf Zeit' }), B('cool', { m: 200, z: 1 })];
-      case 'str-legs': return [B('warm', { s: 480, txt: 'Mobilisieren, leichte Sätze' }), ...[['Kniebeuge', 4, '6 Wdh.', 150], ['Rumänisches Kreuzheben', 3, '8 Wdh.', 120], ['Ausfallschritte', 3, '8 je Seite', 90], ['Wadenheben', 3, '12 Wdh.', 60]].map(([txt, n, each, rest]) => B('ex', { txt, n, each, rest, s: 40 }))];
-      case 'str-core': return [B('warm', { s: 300, txt: 'Mobilisieren' }), ...[['Unterarmstütz', 3, '45 s', 45], ['Rudern', 3, '10 Wdh.', 75], ['Liegestütze', 3, '10 Wdh.', 75], ['Seitstütz', 3, '30 s je Seite', 45]].map(([txt, n, each, rest]) => B('ex', { txt, n, each, rest, s: 45 }))];
+      // Kraft: Übungen sind frei wählbar, deshalb keine Vorgaben
+      case 'str-legs': case 'str-core': return [];
       case 'core': {
         const L = [['Unterarmstütz', 'Käfer (Dead Bug)', 'Seitstütz links', 'Seitstütz rechts', 'Schulterbrücke'], ['Crunches', 'Vierfüßler diagonal strecken', 'Bergsteiger langsam', 'Beinheben', 'Unterarmstütz'], ['Hohlhalte (Hollow Hold)', 'Seitstütz links', 'Seitstütz rechts', 'Russian Twist', 'Rückenstrecker am Boden']][i % 3];
         return L.map(txt => B('ex', { txt, n: Math.max(1, Math.round(min / 5)), each: '40 s', s: 40, rest: 20 }));
@@ -341,7 +341,7 @@ const Plan = (() => {
       let q = s;
       if (s.swap) { const b = blocks('str-core', 40, {}, 0, ''); q = { ...s, type: 'str-core', title: TYPES['str-core'].name, load: 'l', blocks: b, min: 40 }; delete q.swap; }
       const o = days.filter(d => !(soft.includes(d) && (q.load !== 'l' || q.min > 60)) && !why(q, d, ctx)).map(d => [cost(q, d, ctx, testweek), d]).sort((a, b) => a[0] - b[0])[0];
-      if (o) { const n = { ...q, day: o[1] }; ctx.push(n); out.push(n); if (s.swap) notes.push('Statt schwerem Beintraining steht Rumpf und Oberkörper im Plan, damit die Beine Pause haben.'); }
+      if (o) { const n = { ...q, day: o[1] }; ctx.push(n); out.push(n); if (s.swap) notes.push('Im Gym diese Woche lieber keine schweren Beine, sonst fehlt der Abstand zu den harten Einheiten.'); }
       else { out.push({ ...q, off: true }); if (q.sport !== 'mob') notes.push(`${q.title} hat in dieser Woche keinen Platz mehr.`); }
     }
     return { out, notes };
